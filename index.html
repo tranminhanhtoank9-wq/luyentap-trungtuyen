@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Minigame: Bậc Thầy Tỉ Số</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- KaTeX for Math -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Nunito', sans-serif; background-color: #f8fafc; color: #0f172a; touch-action: manipulation; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid rgba(255,255,255,0.4); }
+        
+        .option-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .option-btn:active {
+            transform: translateY(0);
+        }
+        .option-correct { background-color: #10b981 !important; color: white !important; border-color: #059669 !important; }
+        .option-wrong { background-color: #ef4444 !important; color: white !important; border-color: #b91c1c !important; }
+
+        /* Timer Bar Animation */
+        #time-bar { transition: width 1s linear, background-color 0.5s; }
+
+        /* SVG Text Halo for readability */
+        .svg-text-halo {
+            text-shadow: 2px 2px 0 #fff, -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff;
+        }
+
+        /* Popup animation */
+        .popup-animate { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Screen 1: Start Screen -->
+    <div id="start-screen" class="glass-card rounded-3xl p-8 max-w-md w-full text-center popup-animate">
+        <div class="mb-4 text-rose-500 text-7xl"><i class="fa-solid fa-bolt"></i></div>
+        <h1 class="text-4xl font-black text-slate-800 mb-2 uppercase tracking-tight">Bậc Thầy Tỉ Số</h1>
+        <p class="text-teal-600 mb-6 font-bold text-lg">Thử thách phản xạ Toán học</p>
+        
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 mb-8 text-left shadow-sm">
+            <h3 class="font-bold text-slate-700 mb-2"><i class="fa-solid fa-gamepad mr-2 text-indigo-500"></i>Luật chơi (20 câu - 15s/câu):</h3>
+            <ul class="text-sm text-slate-600 space-y-3 list-disc pl-5">
+                <li><b>Câu 1 - 10:</b> Tính tỉ số với trợ giúp màu sắc (Tử số màu <b class="text-rose-500">đỏ</b>, mẫu số màu <b class="text-blue-500">xanh</b>).</li>
+                <li><b>Câu 11 - 15:</b> Tính tỉ số nhưng <b>ẩn màu trợ giúp</b>. Bạn phải tự nhìn hình để xác định.</li>
+                <li><b>Câu 16 - 20:</b> Điền tên đoạn thẳng còn thiếu vào <b>dấu chấm hỏi (?)</b> để ra đúng tỉ số cho trước.</li>
+            </ul>
+        </div>
+
+        <button onclick="startGame()" class="w-full bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transition duration-200 text-xl flex justify-center items-center gap-2">
+            Bắt đầu ngay <i class="fa-solid fa-play"></i>
+        </button>
+    </div>
+
+    <!-- Screen 2: Game Screen -->
+    <div id="game-screen" class="hidden glass-card rounded-3xl p-4 md:p-6 w-full max-w-4xl flex flex-col md:flex-row gap-6 opacity-0 transition-opacity duration-500">
+        
+        <!-- Left Column: Visuals -->
+        <div class="w-full md:w-1/2 flex flex-col items-center">
+            
+            <!-- Progress & Stats -->
+            <div class="w-full flex justify-between items-center mb-3">
+                <div class="bg-slate-100 text-slate-600 px-4 py-1.5 rounded-full font-bold text-sm border border-slate-200 shadow-sm">
+                    Câu <span id="current-q-num" class="text-indigo-600 text-lg">1</span>/20
+                </div>
+                <div class="bg-amber-100 text-amber-700 px-4 py-1.5 rounded-full font-bold text-sm border border-amber-200 shadow-sm flex items-center">
+                    <i class="fa-solid fa-star mr-2 text-amber-500"></i> <span id="score-display" class="text-lg">0</span> điểm
+                </div>
+            </div>
+
+            <!-- Timer Bar -->
+            <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden mb-4 shadow-inner">
+                <div id="time-bar" class="h-full bg-teal-500 w-full rounded-full"></div>
+            </div>
+
+            <!-- Dynamic SVG Triangle -->
+            <div class="relative w-full aspect-square bg-white rounded-2xl border-2 border-slate-200 flex items-center justify-center overflow-hidden shadow-sm">
+                <!-- Watermark -->
+                <div class="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
+                    <i class="fa-solid fa-shapes text-9xl"></i>
+                </div>
+                <svg id="triangle-svg" viewBox="0 0 400 400" class="w-full h-full overflow-visible z-10">
+                    <!-- Base Triangle -->
+                    <polygon id="poly-abc" points="" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-linejoin="round"/>
+                    
+                    <!-- Medians -->
+                    <line id="med-1" x1="0" y1="0" x2="0" y2="0" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4,4"/>
+                    <line id="med-2" x1="0" y1="0" x2="0" y2="0" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4,4"/>
+                    <line id="med-3" x1="0" y1="0" x2="0" y2="0" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4,4"/>
+
+                    <!-- Highlighted Segments (Only for Q1-Q10) -->
+                    <!-- Denominator (Blue, thicker, drawn first) -->
+                    <line id="seg-den" x1="0" y1="0" x2="0" y2="0" stroke="#3b82f6" stroke-width="10" stroke-linecap="round"/>
+                    <!-- Numerator (Red, thinner, drawn on top) -->
+                    <line id="seg-num" x1="0" y1="0" x2="0" y2="0" stroke="#f43f5e" stroke-width="5" stroke-linecap="round"/>
+
+                    <!-- Points -->
+                    <circle id="pt-a" cx="0" cy="0" r="4" fill="#0f172a"/>
+                    <circle id="pt-b" cx="0" cy="0" r="4" fill="#0f172a"/>
+                    <circle id="pt-c" cx="0" cy="0" r="4" fill="#0f172a"/>
+                    <circle id="pt-m" cx="0" cy="0" r="3" fill="#64748b"/>
+                    <circle id="pt-n" cx="0" cy="0" r="3" fill="#64748b"/>
+                    <circle id="pt-p" cx="0" cy="0" r="3" fill="#64748b"/>
+                    <circle id="pt-g" cx="0" cy="0" r="5" fill="#f59e0b"/>
+
+                    <!-- Labels -->
+                    <text id="lbl-a" x="0" y="0" font-weight="bold" font-size="18" fill="#0f172a" class="svg-text-halo">A</text>
+                    <text id="lbl-b" x="0" y="0" font-weight="bold" font-size="18" fill="#0f172a" class="svg-text-halo">B</text>
+                    <text id="lbl-c" x="0" y="0" font-weight="bold" font-size="18" fill="#0f172a" class="svg-text-halo">C</text>
+                    <text id="lbl-m" x="0" y="0" font-weight="bold" font-size="14" fill="#64748b" class="svg-text-halo">M</text>
+                    <text id="lbl-n" x="0" y="0" font-weight="bold" font-size="14" fill="#64748b" class="svg-text-halo">N</text>
+                    <text id="lbl-p" x="0" y="0" font-weight="bold" font-size="14" fill="#64748b" class="svg-text-halo">P</text>
+                    <text id="lbl-g" x="0" y="0" font-weight="bold" font-size="16" fill="#d97706" class="svg-text-halo">G</text>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Right Column: Question & Options -->
+        <div class="w-full md:w-1/2 flex flex-col justify-center">
+            
+            <div class="bg-indigo-50 border-2 border-indigo-100 rounded-2xl p-6 text-center mb-6 shadow-sm relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-16 h-16 bg-indigo-100 rounded-bl-full -z-0"></div>
+                <p id="question-instruction" class="text-sm font-bold text-indigo-800 uppercase tracking-widest mb-3 relative z-10">Tính tỉ số</p>
+                <div id="question-text" class="text-3xl font-black text-slate-800 relative z-10 font-math min-h-[60px] flex items-center justify-center">
+                    <!-- Rendered by KaTeX -->
+                </div>
+            </div>
+
+            <!-- Options Grid -->
+            <div class="grid grid-cols-2 gap-4" id="options-container">
+                <!-- Buttons injected by JS -->
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Screen 3: Result Screen -->
+    <div id="result-screen" class="hidden glass-card rounded-3xl p-8 max-w-md w-full text-center popup-animate">
+        <div id="result-icon" class="mb-4 text-7xl"></div>
+        <h1 id="result-title" class="text-4xl font-black text-slate-800 mb-2">Đã hoàn thành!</h1>
+        <p class="text-slate-500 mb-6 text-lg">Bạn đã xuất sắc vượt qua bài rèn luyện phản xạ.</p>
+        
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 mb-8 text-center shadow-inner">
+            <p class="text-sm text-slate-500 font-bold uppercase mb-1">Tổng điểm của bạn</p>
+            <p class="text-5xl font-black text-indigo-600 mb-2"><span id="final-score">0</span><span class="text-2xl text-slate-400">/20</span></p>
+            <p id="result-feedback" class="text-base font-semibold text-slate-700 mt-4"></p>
+        </div>
+
+        <button onclick="location.reload()" class="w-full bg-teal-500 hover:bg-teal-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transition duration-200 text-xl">
+            Chơi lại lần nữa <i class="fa-solid fa-rotate-right ml-2"></i>
+        </button>
+    </div>
+
+    <script>
+        // --- GAME DATA GENERATOR ---
+        const pointsInfo = {
+            'A': 'M', 'B': 'N', 'C': 'P'
+        };
+
+        // Templates bao gồm tỉ số cơ bản và nghịch đảo (khó hơn)
+        const ratioTemplates = [
+            { n: (v,m) => `${v}G`, d: (v,m) => `${v}${m}`, val: '\\frac{2}{3}' },
+            { n: (v,m) => `G${m}`, d: (v,m) => `${v}${m}`, val: '\\frac{1}{3}' },
+            { n: (v,m) => `${v}G`, d: (v,m) => `G${m}`, val: '2' },
+            { n: (v,m) => `G${m}`, d: (v,m) => `${v}G`, val: '\\frac{1}{2}' },
+            { n: (v,m) => `${v}${m}`, d: (v,m) => `${v}G`, val: '\\frac{3}{2}' },
+            { n: (v,m) => `${v}${m}`, d: (v,m) => `G${m}`, val: '3' }
+        ];
+
+        const fractionPool = ["\\frac{1}{3}", "\\frac{1}{2}", "\\frac{2}{3}", "2", "3", "\\frac{3}{2}"];
+        const segmentPool = ["AM", "AG", "GM", "BN", "BG", "GN", "CP", "CG", "GP"];
+
+        let questions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        const TOTAL_QUESTIONS = 20;
+        const TIME_PER_QUESTION = 15; // seconds
+        let timeLeft = TIME_PER_QUESTION;
+        let timerInterval;
+        let isAnswering = false;
+
+        // Xây dựng kho câu hỏi theo cấp độ khó tăng dần
+        function generateQuestions() {
+            let pool = [];
+            let vertices = ['A', 'B', 'C'];
+            
+            for (let v of vertices) {
+                let m = pointsInfo[v];
+                for (let template of ratioTemplates) {
+                    pool.push(template);
+                }
+            }
+
+            for(let i = 0; i < TOTAL_QUESTIONS; i++) {
+                let v = vertices[Math.floor(Math.random() * vertices.length)];
+                let m = pointsInfo[v];
+                let template = ratioTemplates[Math.floor(Math.random() * ratioTemplates.length)];
+                
+                let numStr = template.n(v, m);
+                let denStr = template.d(v, m);
+                let valStr = template.val;
+                
+                let qType = i < 10 ? 'mcq_color' : (i < 15 ? 'mcq_nocolor' : 'fill_blank');
+                
+                let q = { type: qType, num: numStr, den: denStr, val: valStr };
+                
+                if (qType.startsWith('mcq')) {
+                    q.ans = valStr;
+                    let wrongs = fractionPool.filter(x => x !== valStr).sort(() => 0.5 - Math.random()).slice(0, 3);
+                    q.options = [valStr, ...wrongs].sort(() => 0.5 - Math.random());
+                } else {
+                    // Cấp độ điền vào chỗ trống
+                    let hideTop = Math.random() > 0.5;
+                    q.hide = hideTop ? 'num' : 'den';
+                    q.ans = hideTop ? numStr : denStr;
+                    let wrongs = segmentPool.filter(x => x !== q.ans).sort(() => 0.5 - Math.random()).slice(0, 3);
+                    q.options = [q.ans, ...wrongs].sort(() => 0.5 - Math.random());
+                }
+                questions.push(q);
+            }
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            const gameScreen = document.getElementById('game-screen');
+            gameScreen.classList.remove('hidden');
+            
+            setTimeout(() => {
+                gameScreen.classList.remove('opacity-0');
+            }, 50);
+
+            generateQuestions();
+            loadQuestion();
+        }
+
+        function generateRandomTriangle() {
+            let Ax = 200 + (Math.random() * 100 - 50);
+            let Ay = 50 + (Math.random() * 60 - 30);
+            let Bx = 70 + (Math.random() * 60 - 30);
+            let By = 300 + (Math.random() * 60 - 30);
+            let Cx = 330 + (Math.random() * 60 - 30);
+            let Cy = 300 + (Math.random() * 60 - 30);
+
+            return {
+                A: {x: Ax, y: Ay},
+                B: {x: Bx, y: By},
+                C: {x: Cx, y: Cy}
+            };
+        }
+
+        function getPointByName(name, pts) {
+            if(name === 'A') return pts.A;
+            if(name === 'B') return pts.B;
+            if(name === 'C') return pts.C;
+            if(name === 'M') return {x: (pts.B.x+pts.C.x)/2, y: (pts.B.y+pts.C.y)/2};
+            if(name === 'N') return {x: (pts.A.x+pts.C.x)/2, y: (pts.A.y+pts.C.y)/2};
+            if(name === 'P') return {x: (pts.A.x+pts.B.x)/2, y: (pts.A.y+pts.B.y)/2};
+            if(name === 'G') return {x: (pts.A.x+pts.B.x+pts.C.x)/3, y: (pts.A.y+pts.B.y+pts.C.y)/3};
+            return {x:0, y:0};
+        }
+
+        function updateSVG(q) {
+            const pts = generateRandomTriangle();
+            
+            document.getElementById('poly-abc').setAttribute('points', `${pts.A.x},${pts.A.y} ${pts.B.x},${pts.B.y} ${pts.C.x},${pts.C.y}`);
+
+            let M = getPointByName('M', pts);
+            let N = getPointByName('N', pts);
+            let P = getPointByName('P', pts);
+            let G = getPointByName('G', pts);
+
+            document.getElementById('pt-a').setAttribute('cx', pts.A.x); document.getElementById('pt-a').setAttribute('cy', pts.A.y);
+            document.getElementById('pt-b').setAttribute('cx', pts.B.x); document.getElementById('pt-b').setAttribute('cy', pts.B.y);
+            document.getElementById('pt-c').setAttribute('cx', pts.C.x); document.getElementById('pt-c').setAttribute('cy', pts.C.y);
+            document.getElementById('pt-m').setAttribute('cx', M.x); document.getElementById('pt-m').setAttribute('cy', M.y);
+            document.getElementById('pt-n').setAttribute('cx', N.x); document.getElementById('pt-n').setAttribute('cy', N.y);
+            document.getElementById('pt-p').setAttribute('cx', P.x); document.getElementById('pt-p').setAttribute('cy', P.y);
+            document.getElementById('pt-g').setAttribute('cx', G.x); document.getElementById('pt-g').setAttribute('cy', G.y);
+
+            document.getElementById('lbl-a').setAttribute('x', pts.A.x); document.getElementById('lbl-a').setAttribute('y', pts.A.y - 12);
+            document.getElementById('lbl-b').setAttribute('x', pts.B.x - 15); document.getElementById('lbl-b').setAttribute('y', pts.B.y + 15);
+            document.getElementById('lbl-c').setAttribute('x', pts.C.x + 15); document.getElementById('lbl-c').setAttribute('y', pts.C.y + 15);
+            document.getElementById('lbl-m').setAttribute('x', M.x + 10); document.getElementById('lbl-m').setAttribute('y', M.y + 15);
+            document.getElementById('lbl-n').setAttribute('x', N.x + 15); document.getElementById('lbl-n').setAttribute('y', N.y - 5);
+            document.getElementById('lbl-p').setAttribute('x', P.x - 20); document.getElementById('lbl-p').setAttribute('y', P.y - 5);
+            document.getElementById('lbl-g').setAttribute('x', G.x + 12); document.getElementById('lbl-g').setAttribute('y', G.y - 5);
+
+            document.getElementById('med-1').setAttribute('x1', pts.A.x); document.getElementById('med-1').setAttribute('y1', pts.A.y);
+            document.getElementById('med-1').setAttribute('x2', M.x); document.getElementById('med-1').setAttribute('y2', M.y);
+            document.getElementById('med-2').setAttribute('x1', pts.B.x); document.getElementById('med-2').setAttribute('y1', pts.B.y);
+            document.getElementById('med-2').setAttribute('x2', N.x); document.getElementById('med-2').setAttribute('y2', N.y);
+            document.getElementById('med-3').setAttribute('x1', pts.C.x); document.getElementById('med-3').setAttribute('y1', pts.C.y);
+            document.getElementById('med-3').setAttribute('x2', P.x); document.getElementById('med-3').setAttribute('y2', P.y);
+
+            let lineDen = document.getElementById('seg-den');
+            let lineNum = document.getElementById('seg-num');
+
+            if (q.type === 'mcq_color') {
+                let ptDen1 = getPointByName(q.den[0], pts);
+                let ptDen2 = getPointByName(q.den[1], pts);
+                let ptNum1 = getPointByName(q.num[0], pts);
+                let ptNum2 = getPointByName(q.num[1], pts);
+
+                lineDen.setAttribute('x1', ptDen1.x); lineDen.setAttribute('y1', ptDen1.y);
+                lineDen.setAttribute('x2', ptDen2.x); lineDen.setAttribute('y2', ptDen2.y);
+                lineDen.setAttribute('stroke-width', '10');
+
+                lineNum.setAttribute('x1', ptNum1.x); lineNum.setAttribute('y1', ptNum1.y);
+                lineNum.setAttribute('x2', ptNum2.x); lineNum.setAttribute('y2', ptNum2.y);
+                lineNum.setAttribute('stroke-width', '5');
+            } else {
+                // Ẩn màu trợ giúp cho các dạng nâng cao
+                lineDen.setAttribute('stroke-width', '0');
+                lineNum.setAttribute('stroke-width', '0');
+            }
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex >= TOTAL_QUESTIONS) {
+                endGame();
+                return;
+            }
+
+            isAnswering = false;
+            let q = questions[currentQuestionIndex];
+
+            // Update UI Counters
+            document.getElementById('current-q-num').innerText = currentQuestionIndex + 1;
+            
+            // Set Instruction Text
+            if (q.type === 'mcq_color' || q.type === 'mcq_nocolor') {
+                document.getElementById('question-instruction').innerHTML = `<i class="fa-solid fa-calculator mr-1"></i> Tính tỉ số`;
+            } else {
+                document.getElementById('question-instruction').innerHTML = `<i class="fa-solid fa-eye-slash mr-1"></i> Tìm đoạn thẳng bị giấu`;
+            }
+
+            // Set Question Math Text
+            let qMathStr = "";
+            if (q.type === 'mcq_color') {
+                qMathStr = `\\frac{\\textcolor{#f43f5e}{${q.num}}}{\\textcolor{#3b82f6}{${q.den}}} = ?`;
+            } else if (q.type === 'mcq_nocolor') {
+                qMathStr = `\\frac{${q.num}}{${q.den}} = ?`;
+            } else if (q.type === 'fill_blank') {
+                if (q.hide === 'num') {
+                    qMathStr = `\\frac{?}{${q.den}} = ${q.val}`;
+                } else {
+                    qMathStr = `\\frac{${q.num}}{?} = ${q.val}`;
+                }
+            }
+
+            document.getElementById('question-text').innerHTML = ''; // clear old
+            katex.render(qMathStr, document.getElementById('question-text'), { throwOnError: false });
+
+            // Update SVG Image
+            updateSVG(q);
+
+            // Generate Option Buttons
+            let optsContainer = document.getElementById('options-container');
+            optsContainer.innerHTML = '';
+            
+            q.options.forEach((opt) => {
+                let btn = document.createElement('button');
+                btn.className = "option-btn bg-white border-2 border-slate-200 text-slate-700 py-4 px-2 rounded-2xl shadow-sm text-2xl font-bold flex items-center justify-center hover:border-indigo-400 hover:bg-indigo-50";
+                btn.dataset.answer = opt;
+                
+                let span = document.createElement('span');
+                if (q.type === 'fill_blank') {
+                    katex.render(`\\text{${opt}}`, span, { throwOnError: false });
+                } else {
+                    katex.render(opt, span, { throwOnError: false });
+                }
+                
+                btn.appendChild(span);
+                btn.onclick = () => handleAnswer(opt, btn);
+                optsContainer.appendChild(btn);
+            });
+
+            // Reset Timer
+            timeLeft = TIME_PER_QUESTION;
+            updateTimerUI();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(timerTick, 1000);
+        }
+
+        function timerTick() {
+            if (isAnswering) return;
+            timeLeft--;
+            updateTimerUI();
+
+            if (timeLeft <= 0) {
+                // Time up! Mark as wrong
+                handleAnswer("TIME_OUT", null);
+            }
+        }
+
+        function updateTimerUI() {
+            const bar = document.getElementById('time-bar');
+            const percentage = (timeLeft / TIME_PER_QUESTION) * 100;
+            bar.style.width = percentage + "%";
+
+            if (percentage > 50) {
+                bar.style.backgroundColor = '#10b981'; // Green
+            } else if (percentage > 20) {
+                bar.style.backgroundColor = '#f59e0b'; // Yellow
+            } else {
+                bar.style.backgroundColor = '#ef4444'; // Red
+            }
+        }
+
+        function handleAnswer(selectedOpt, btnElement) {
+            if(isAnswering) return;
+            isAnswering = true;
+            clearInterval(timerInterval);
+
+            let q = questions[currentQuestionIndex];
+            let isCorrect = (selectedOpt === q.ans);
+
+            if (isCorrect) {
+                score++;
+                document.getElementById('score-display').innerText = score;
+                if(btnElement) {
+                    btnElement.classList.remove('border-slate-200', 'text-slate-700', 'hover:border-indigo-400', 'hover:bg-indigo-50');
+                    btnElement.classList.add('option-correct');
+                }
+            } else {
+                if(btnElement) {
+                    btnElement.classList.remove('border-slate-200', 'text-slate-700', 'hover:border-indigo-400', 'hover:bg-indigo-50');
+                    btnElement.classList.add('option-wrong');
+                }
+                
+                // Highlight correct answer
+                const allBtns = document.getElementById('options-container').children;
+                for(let b of allBtns) {
+                    if (b.dataset.answer === q.ans) { 
+                        b.classList.remove('border-slate-200', 'text-slate-700', 'hover:border-indigo-400', 'hover:bg-indigo-50');
+                        b.classList.add('option-correct');
+                    }
+                }
+            }
+
+            // Move to next question after delay
+            setTimeout(() => {
+                currentQuestionIndex++;
+                loadQuestion();
+            }, 1000);
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').style.display = 'none';
+            const endScreen = document.getElementById('result-screen');
+            endScreen.classList.remove('hidden');
+            
+            document.getElementById('final-score').innerText = score;
+
+            let iconHtml = "";
+            let msg = "";
+
+            if (score === 20) {
+                iconHtml = '<i class="fa-solid fa-trophy text-yellow-500"></i>';
+                msg = "Hoàn hảo! Trí não của bạn xử lý không trượt phát nào!";
+            } else if (score >= 15) {
+                iconHtml = '<i class="fa-solid fa-medal text-teal-500"></i>';
+                msg = "Rất tuyệt! Phản xạ của bạn đã cực kì nhạy bén.";
+            } else if (score >= 10) {
+                iconHtml = '<i class="fa-solid fa-thumbs-up text-blue-500"></i>';
+                msg = "Khá tốt! Bạn đang đi đúng hướng, hãy cố gắng tăng tốc hơn nữa.";
+            } else {
+                iconHtml = '<i class="fa-solid fa-book text-rose-500"></i>';
+                msg = "Có vẻ bạn cần luyện tập nhìn hình nhiều hơn. Chơi lại để phục thù nhé!";
+            }
+
+            document.getElementById('result-icon').innerHTML = iconHtml;
+            document.getElementById('result-feedback').innerText = msg;
+        }
+
+        // Initialize KaTeX dynamically right after load
+        document.addEventListener("DOMContentLoaded", function() {
+            if (typeof renderMathInElement === "function") {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        {left: "\\(", right: "\\)", display: false},
+                        {left: "\\[", right: "\\]", display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
+        });
+    </script>
+</body>
+</html>
